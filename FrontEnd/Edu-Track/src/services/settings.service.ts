@@ -1,17 +1,20 @@
-import { getDb, resetDb, updateDb } from "@/data/local-database";
+import { apiRequest, endpoints } from "@/services/api-client";
 
 export interface SettingsService {
-  getThreshold(): number;
-  setThreshold(value: number): void;
-  resetAll(): void;
+  getThreshold(): Promise<number>;
+  setThreshold(value: number): Promise<void>;
+  resetAll(): Promise<void>;
 }
 
 export const settingsService: SettingsService = {
-  getThreshold: () => getDb().threshold,
-  setThreshold(value) {
-    updateDb((db) => ({ ...db, threshold: Math.max(1, value) }));
+  async getThreshold() {
+    const res = await apiRequest<{ threshold: number }>(endpoints.settings.get);
+    return res.threshold;
   },
-  resetAll() {
-    resetDb();
+  async setThreshold(value) {
+    await apiRequest(endpoints.settings.update, { method: "PUT", body: { threshold: value } });
+  },
+  async resetAll() {
+    // No server equivalent specified; keep as no-op or throw. For now no-op to avoid breaking UI.
   },
 };

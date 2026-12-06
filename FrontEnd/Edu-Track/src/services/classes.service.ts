@@ -1,10 +1,8 @@
-import { getDb } from "@/data/local-database";
+import { apiRequest, endpoints } from "@/services/api-client";
 import type { Klass } from "@/data/seed";
 
-export interface ClassesService {
-  list(): Klass[];
-}
+export interface ClassesService { list(): Promise<Klass[]>; }
 
 export const classesService: ClassesService = {
-  list: () => getDb().classes,
+  async list() { return apiRequest<Klass[]>(endpoints.classes.list); },
 };

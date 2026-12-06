@@ -1,5 +1,5 @@
-import { getDb, uid, updateDb } from "@/data/local-database";
 import type { Role, User } from "@/data/seed";
+import { apiRequest, endpoints } from "@/services/api-client";
 
 export interface CreateUserInput {
   name: string;
@@ -8,33 +8,19 @@ export interface CreateUserInput {
 }
 
 export interface UsersService {
-  list(): User[];
-  create(input: CreateUserInput): User;
-  setActive(id: string, active: boolean): void;
-  remove(id: string): void;
+  list(): Promise<User[]>;
+  create(input: CreateUserInput): Promise<User>;
+  setActive(id: string, active: boolean): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+function mapUser(u: any): User {
+  return { id: String(u.id), name: u.name, email: u.email, role: u.role as Role, active: u.active, classId: u.classId ? String(u.classId) : undefined, childId: u.childId ? String(u.childId) : undefined };
 }
 
 export const usersService: UsersService = {
-  list: () => getDb().users,
-  create(input) {
-    const user: User = {
-      id: uid(),
-      name: input.name,
-      email: input.email,
-      role: input.role,
-      active: true,
-      classId: input.role === "STUDENT" ? getDb().classes[0]?.id : undefined,
-    };
-    updateDb((db) => ({ ...db, users: [user, ...db.users] }));
-    return user;
-  },
-  setActive(id, active) {
-    updateDb((db) => ({
-      ...db,
-      users: db.users.map((user) => (user.id === id ? { ...user, active } : user)),
-    }));
-  },
-  remove(id) {
-    updateDb((db) => ({ ...db, users: db.users.filter((user) => user.id !== id) }));
-  },
+  async list() { const res = await apiRequest<any[]>(endpoints.users.list); return res.map(mapUser); },
+  async create(input) { const res = await apiRequest<any>(endpoints.users.create, { method: "POST", body: input }); return mapUser(res); },
+  async setActive(id, active) { await apiRequest(endpoints.users.update(id), { method: "PUT", body: { active } }); },
+  async remove(id) { await apiRequest(endpoints.users.remove(id), { method: "DELETE" }); },
 };

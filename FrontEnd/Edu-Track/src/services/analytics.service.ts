@@ -1,4 +1,4 @@
-import { getDb } from "@/data/local-database";
+import { apiRequest, endpoints } from "@/services/api-client";
 import type { Absence, Klass, Subject, User } from "@/models";
 
 export interface AbsenceAnalysisData {
@@ -9,17 +9,9 @@ export interface AbsenceAnalysisData {
 }
 
 export interface AnalyticsService {
-  absenceData(): AbsenceAnalysisData;
+  absenceData(): Promise<AbsenceAnalysisData>;
 }
 
 export const analyticsService: AnalyticsService = {
-  absenceData() {
-    const db = getDb();
-    return {
-      absences: db.absences,
-      classes: db.classes,
-      subjects: db.subjects,
-      users: db.users,
-    };
-  },
+  async absenceData() { return apiRequest<AbsenceAnalysisData>(endpoints.analytics.absences); },
 };

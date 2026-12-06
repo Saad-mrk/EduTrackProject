@@ -1,5 +1,5 @@
-import { getDb, uid, updateDb } from "@/data/local-database";
 import type { Absence } from "@/models";
+import { apiRequest, endpoints } from "@/services/api-client";
 
 export type AttendanceMark = "Présent" | "Absent" | "Retard";
 
@@ -11,50 +11,34 @@ export interface RecordAttendanceInput {
 }
 
 export interface AttendanceService {
-  list(): Absence[];
-  record(input: RecordAttendanceInput): void;
-  decide(id: string, approved: boolean): void;
-  submitJustification(id: string, reason: string): void;
+  list(params?: { classId?: string; subjectId?: string; date?: string; studentId?: string }): Promise<Absence[]>;
+  record(input: RecordAttendanceInput): Promise<void>;
+  decide(id: string, approved: boolean): Promise<void>;
+  submitJustification(id: string, reason: string): Promise<void>;
+}
+
+function mapAbs(a: any): Absence {
+  return { id: String(a.id), studentId: String(a.studentId), subjectId: String(a.subjectId), date: a.date, kind: a.kind, status: a.status, reason: a.reason ?? undefined };
 }
 
 export const attendanceService: AttendanceService = {
-  list: () => getDb().absences,
-  record({ classId, subjectId, date, marks }) {
-    updateDb((db) => {
-      const studentIds = new Set(
-        db.users
-          .filter((user) => user.role === "STUDENT" && user.classId === classId)
-          .map((user) => user.id),
-      );
-      const created: Absence[] = Object.entries(marks)
-        .filter(([studentId, mark]) => studentIds.has(studentId) && mark !== "Présent")
-        .map(([studentId, mark]) => ({
-          id: uid(),
-          studentId,
-          subjectId,
-          date,
-          kind: mark as "Absent" | "Retard",
-          status: "non justifiée",
-        }));
-      return { ...db, absences: [...created, ...db.absences] };
-    });
+  async list(params) {
+    const sp = new URLSearchParams();
+    if (params?.classId) sp.set("classId", params.classId);
+    if (params?.subjectId) sp.set("subjectId", params.subjectId);
+    if (params?.date) sp.set("date", params.date);
+    if (params?.studentId) sp.set("studentId", params.studentId);
+    const qs = sp.toString();
+    const res = await apiRequest<any[]>(`${endpoints.attendance.list}${qs ? `?${qs}` : ""}`);
+    return res.map(mapAbs);
   },
-  decide(id, approved) {
-    updateDb((db) => ({
-      ...db,
-      absences: db.absences.map((absence) =>
-        absence.id === id
-          ? { ...absence, status: approved ? "justifiée" : "non justifiée" }
-          : absence,
-      ),
-    }));
+  async record(input) {
+    await apiRequest(endpoints.attendance.record, { method: "POST", body: input });
   },
-  submitJustification(id, reason) {
-    updateDb((db) => ({
-      ...db,
-      absences: db.absences.map((absence) =>
-        absence.id === id ? { ...absence, status: "en attente", reason } : absence,
-      ),
-    }));
+  async decide(id, approved) {
+    await apiRequest(endpoints.attendance.decide(id), { method: "POST", body: { approved } });
+  },
+  async submitJustification(id, reason) {
+    await apiRequest(endpoints.attendance.justify(id), { method: "POST", body: { reason } });
   },
 };

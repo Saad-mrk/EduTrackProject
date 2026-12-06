@@ -1,35 +1,14 @@
-import { getDb, updateDb } from "@/data/local-database";
-import { buildTimetable, type Session } from "@/data/timetable";
+import { apiRequest, endpoints } from "@/services/api-client";
+import type { Session } from "@/data/timetable";
 
 export interface TimetableService {
-  list(): Session[];
-  save(session: Session): void;
-  remove(id: string): void;
-}
-
-function currentSessions(): Session[] {
-  const db = getDb();
-  return db.sessions ?? buildTimetable(db);
+  list(): Promise<Session[]>;
+  save(session: Session): Promise<void>;
+  remove(id: string): Promise<void>;
 }
 
 export const timetableService: TimetableService = {
-  list: currentSessions,
-  save(session) {
-    updateDb((db) => {
-      const base = db.sessions ?? buildTimetable(db);
-      const exists = base.some((candidate) => candidate.id === session.id);
-      return {
-        ...db,
-        sessions: exists
-          ? base.map((candidate) => (candidate.id === session.id ? session : candidate))
-          : [...base, session],
-      };
-    });
-  },
-  remove(id) {
-    updateDb((db) => {
-      const base = db.sessions ?? buildTimetable(db);
-      return { ...db, sessions: base.filter((candidate) => candidate.id !== id) };
-    });
-  },
+  async list() { return apiRequest<Session[]>(endpoints.timetable.list); },
+  async save(session) { await apiRequest(endpoints.timetable.save, { method: "PUT", body: session }); },
+  async remove(id) { await apiRequest(endpoints.timetable.remove(id), { method: "DELETE" }); },
 };
