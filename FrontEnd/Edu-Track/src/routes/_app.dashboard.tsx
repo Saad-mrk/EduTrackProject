@@ -24,6 +24,7 @@ import {
 } from "recharts";
 import { PageHeader, Panel, StatCard, fmt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardViewModel } from "@/viewmodels/use-dashboard-view-model";
 import type { AdminOverview } from "@/services/dashboard.service";
 
@@ -49,7 +50,27 @@ const COLORS = [
 
 function Dashboard() {
   const vm = useDashboardViewModel();
-  if (!vm) return null;
+  if (vm.kind === "loading") {
+    return (
+      <>
+        <PageHeader title="Tableau de bord" desc="Chargement de vos données…" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-28" />)}
+        </div>
+      </>
+    );
+  }
+  if (vm.kind === "error") {
+    return (
+      <>
+        <PageHeader title="Tableau de bord" />
+        <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/30 p-4 text-sm">
+          <span className="text-destructive">{vm.message}</span>
+          <Button variant="outline" onClick={vm.retry}>Réessayer</Button>
+        </div>
+      </>
+    );
+  }
 
   if (vm.kind === "admin") return <AdminDash overview={vm.overview} />;
 

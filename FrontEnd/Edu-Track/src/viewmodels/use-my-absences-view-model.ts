@@ -1,51 +1,52 @@
 import { useState } from "react";
-import { toast } from "sonner";
-import { useLocalDatabase } from "@/data/use-local-database";
-import { viewedStudent } from "@/models/selectors";
-import { attendanceService } from "@/services/attendance.service";
+import { useAuth } from "@/features/auth/hooks";
+import { useAbsences, useSubmitJustification } from "@/features/absences/hooks";
+import { useSubjects } from "@/features/subjects/hooks";
+import { useSettings } from "@/features/settings/hooks";
 
 export function useMyAbsencesViewModel() {
-  const { db, session } = useLocalDatabase();
-  const student = session ? viewedStudent(db, session) : undefined;
-  const list = student
-    ? db.absences
-        .filter((absence) => absence.studentId === student.id)
-        .sort((a, b) => b.date.localeCompare(a.date))
-    : [];
+  const { user } = useAuth();
+  const isStudent = user?.role === "STUDENT";
+  const hasParentLink = user?.role === "PARENT" && Boolean(user.childId);
+  const absencesQuery = useAbsences(
+    isStudent
+      ? { studentId: user?.id }
+      : hasParentLink
+        ? { studentId: user?.childId ?? undefined }
+        : {},
+    isStudent || hasParentLink,
+  );
+  const subjectsQuery = useSubjects();
+  const settingsQuery = useSettings();
+  const submitMutation = useSubmitJustification();
   const [target, setTarget] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const [file, setFile] = useState<string | null>(null);
+  const list = absencesQuery.data ?? [];
 
-  const openJustify = (id: string) => setTarget(id);
-  const close = () => setTarget(null);
-  const submit = () => {
-    if (!target) return;
-    if (reason.trim().length < 5) {
-      toast.error("Motif trop court (5 caractères min.)");
-      return;
-    }
-    attendanceService.submitJustification(target, reason);
-    toast.success("Justificatif envoyé");
+  const submit = async () => {
+    if (!target || reason.trim().length < 5) return;
+    await submitMutation.mutateAsync({ id: target, reason: reason.trim() });
     setTarget(null);
     setReason("");
-    setFile(null);
   };
-  const attachFile = (selected: File | undefined) =>
-    setFile(selected && selected.type.startsWith("image/") ? URL.createObjectURL(selected) : null);
 
   return {
-    student,
+    user,
     list,
-    canJustify: session?.role === "STUDENT",
-    threshold: db.threshold,
-    subjects: db.subjects,
+    subjects: subjectsQuery.data ?? [],
+    threshold: settingsQuery.data?.threshold ?? 5,
     target,
-    openJustify,
-    close,
+    openJustify: setTarget,
+    close: () => setTarget(null),
     reason,
     setReason,
-    file,
-    attachFile,
     submit,
+    canJustify: isStudent,
+    hasParentLink,
+    isLoading: (isStudent || hasParentLink) && absencesQuery.isPending,
+    error: absencesQuery.error ?? subjectsQuery.error ?? settingsQuery.error,
+    refetch: async () =>
+      Promise.all([absencesQuery.refetch(), subjectsQuery.refetch(), settingsQuery.refetch()]),
+    isSubmitting: submitMutation.isPending,
   };
 }

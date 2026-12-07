@@ -1,6 +1,7 @@
 using EduTrack_api.Data.School;
 using EduTrack_api.Dtos.School;
 using EduTrack_api.Entities.School;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,20 +10,51 @@ namespace EduTrack_api.Controllers.School;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "ADMIN")]
+[Authorize(Roles = "ADMIN,TEACHER")]
 public class UsersController : ControllerBase
 {
     private readonly EduTrackDbContext _db;
     public UsersController(EduTrackDbContext db) => _db = db;
 
     [HttpGet]
-    public async Task<ActionResult<List<UserDto>>> List()
+    public async Task<ActionResult<List<UserDto>>> List([FromQuery] string? classId)
     {
-        var users = await _db.Users.AsNoTracking().OrderBy(u => u.Name).ToListAsync();
+        var role = User.FindFirstValue(ClaimTypes.Role);
+        var query = _db.Users.AsNoTracking().AsQueryable();
+        if (role == nameof(EdtRole.TEACHER))
+        {
+            var subject = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub);
+            if (!Guid.TryParse(subject, out var teacherId)) return Unauthorized();
+
+            var assignedClassIds = _db.TimetableSessions
+                .Where(session => session.TeacherId == teacherId)
+                .Select(session => session.ClassId);
+            if (!string.IsNullOrWhiteSpace(classId))
+            {
+                if (!Guid.TryParse(classId, out var requestedClassId)) return BadRequest(new { message = "Invalid classId." });
+                if (!await assignedClassIds.AnyAsync(id => id == requestedClassId)) return Forbid();
+                query = query.Where(user => user.ClassId == requestedClassId);
+            }
+            else
+            {
+                query = query.Where(user => user.ClassId.HasValue && assignedClassIds.Contains(user.ClassId.Value));
+            }
+
+            query = query.Where(user => user.Role == EdtRole.STUDENT);
+        }
+        else if (!string.IsNullOrWhiteSpace(classId))
+        {
+            if (!Guid.TryParse(classId, out var requestedClassId)) return BadRequest(new { message = "Invalid classId." });
+            query = query.Where(user => user.ClassId == requestedClassId);
+        }
+
+        var users = await query.OrderBy(user => user.Name).ToListAsync();
         return Ok(users.Select(ToDto).ToList());
     }
 
     [HttpPost]
+    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserRequest req)
     {
         if (!Enum.TryParse<EdtRole>(req.Role, true, out var role) || role == EdtRole.PARENT)
@@ -46,6 +78,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<UserDto>> Update(string id, [FromBody] UpdateUserRequest req)
     {
         if (!Guid.TryParse(id, out var gid)) return NotFound();
@@ -63,6 +96,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Delete(string id)
     {
         if (!Guid.TryParse(id, out var gid)) return NotFound();

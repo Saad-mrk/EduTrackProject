@@ -1,11 +1,11 @@
-import { useLocalDatabase } from "@/data/use-local-database";
-import { authService } from "@/services/auth.service";
+import { useAuth } from "@/features/auth/hooks";
 
 export function useAuthViewModel() {
-  const { session } = useLocalDatabase();
+  const auth = useAuth();
   return {
-    session,
-    login: (email: string, password: string) => authService.login({ email, password }),
-    logout: () => authService.logout(),
+    session: auth.user,
+    login: (email: string, password: string) =>
+      auth.login.mutateAsync({ email, password }).then((result) => result.user),
+    logout: () => auth.logout.mutateAsync(),
   };
 }

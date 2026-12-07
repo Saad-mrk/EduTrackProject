@@ -98,5 +98,6 @@ public class AuthController : ControllerBase
         u.Email,
         u.Role.ToString(),
         u.IsActive,
-        u.ClassId?.ToString());
+        u.ClassId?.ToString(),
+        u.ChildId?.ToString());
 }

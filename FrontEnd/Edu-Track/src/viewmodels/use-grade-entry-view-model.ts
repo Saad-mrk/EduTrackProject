@@ -1,20 +1,29 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useLocalDatabase } from "@/data/use-local-database";
+import { useAuth } from "@/features/auth/hooks";
+import { useClasses } from "@/features/classes/hooks";
+import { useGrades, useSaveGrades } from "@/features/grades/hooks";
+import { useSubjects } from "@/features/subjects/hooks";
+import { useUsers } from "@/features/users/hooks";
 import { isValidGrade, type EvalType } from "@/lib/grades";
-import { gradesService } from "@/services/grades.service";
 
 export function useGradeEntryViewModel() {
-  const { db, session } = useLocalDatabase();
-  const mySubjects = db.subjects.filter((subject) => subject.teacherId === session?.id);
-  const [classId, setClassId] = useState(db.classes[0]?.id ?? "");
+  const { user: session } = useAuth();
+  const classesQuery = useClasses();
+  const subjectsQuery = useSubjects();
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const classId = selectedClassId || classesQuery.data?.[0]?.id || "";
+  const usersQuery = useUsers({ classId }, Boolean(classId));
+  const students = (usersQuery.data ?? []).filter((user) => user.role === "STUDENT");
+  const mySubjects = (subjectsQuery.data ?? []).filter((subject) => subject.teacherId === session?.id);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const subjectId = mySubjects.some((subject) => subject.id === selectedSubjectId)
     ? selectedSubjectId!
     : (mySubjects[0]?.id ?? "");
   const [type, setType] = useState<EvalType>("DS");
+  const gradesQuery = useGrades({ classId, subjectId, type }, Boolean(classId && subjectId));
+  const saveMutation = useSaveGrades();
 
-  const students = db.users.filter((user) => user.role === "STUDENT" && user.classId === classId);
   const key = `${classId}-${subjectId}-${type}`;
   const initial = useMemo(
     () =>
@@ -22,7 +31,7 @@ export function useGradeEntryViewModel() {
         students.map((student) => [
           student.id,
           String(
-            db.grades.find(
+            (gradesQuery.data ?? []).find(
               (grade) =>
                 grade.studentId === student.id &&
                 grade.subjectId === subjectId &&
@@ -31,7 +40,7 @@ export function useGradeEntryViewModel() {
           ),
         ]),
       ) as Record<string, string>,
-    [db.grades, students, subjectId, type],
+    [gradesQuery.data, students, subjectId, type],
   );
   const [draft, setDraft] = useState<{ key: string; values: Record<string, string> }>({
     key: "",
@@ -55,30 +64,36 @@ export function useGradeEntryViewModel() {
     max: numbers.length ? Math.max(...numbers) : null,
     min: numbers.length ? Math.min(...numbers) : null,
   };
-  const save = () => {
+  const save = async () => {
     if (invalid) {
       toast.error("Certaines notes ne sont pas entre 0 et 20");
       return;
     }
-    gradesService.save(
+    await saveMutation.mutateAsync({
       classId,
       subjectId,
       type,
-      Object.fromEntries(
+      values: Object.fromEntries(
         students.map((student) => [
           student.id,
           values[student.id] === "" ? null : parseFloat(values[student.id]),
         ]),
       ),
-    );
-    toast.success(`${numbers.length} notes enregistrées`);
+    });
   };
+  const refetch = () =>
+    Promise.all([
+      classesQuery.refetch(),
+      subjectsQuery.refetch(),
+      usersQuery.refetch(),
+      gradesQuery.refetch(),
+    ]);
 
   return {
-    classes: db.classes,
+    classes: classesQuery.data ?? [],
     mySubjects,
     classId,
-    setClassId,
+    setClassId: setSelectedClassId,
     subjectId,
     setSubjectId: setSelectedSubjectId,
     type,
@@ -90,5 +105,13 @@ export function useGradeEntryViewModel() {
     invalid,
     stats,
     save,
+    isLoading:
+      classesQuery.isPending ||
+      subjectsQuery.isPending ||
+      usersQuery.isPending ||
+      (Boolean(classId && subjectId) && gradesQuery.isPending),
+    error: classesQuery.error ?? subjectsQuery.error ?? usersQuery.error ?? gradesQuery.error,
+    refetch,
+    isSaving: saveMutation.isPending,
   };
 }

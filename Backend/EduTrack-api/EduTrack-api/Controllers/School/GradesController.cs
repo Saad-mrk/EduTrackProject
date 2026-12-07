@@ -26,6 +26,12 @@ public class GradesController : ControllerBase
         var q = _db.Grades.AsNoTracking().AsQueryable();
         if (role == "STUDENT")
             q = q.Where(g => g.StudentId == uid);
+        else if (role == "PARENT")
+        {
+            var childId = await _db.Users.Where(u => u.Id == uid && u.Role == EdtRole.PARENT)
+                .Select(u => u.ChildId).SingleOrDefaultAsync();
+            q = childId.HasValue ? q.Where(g => g.StudentId == childId.Value) : q.Where(_ => false);
+        }
         if (!string.IsNullOrWhiteSpace(subjectId) && Guid.TryParse(subjectId, out var sid))
             q = q.Where(g => g.SubjectId == sid);
         if (!string.IsNullOrWhiteSpace(type))

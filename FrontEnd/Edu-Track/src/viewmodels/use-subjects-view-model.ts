@@ -1,47 +1,76 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useLocalDatabase } from "@/data/use-local-database";
-import { settingsService } from "@/services/settings.service";
-import { subjectsService, type CreateSubjectInput } from "@/services/subjects.service";
+import { useClasses } from "@/features/classes/hooks";
+import { useSubjects, useCreateSubject, useDeleteSubject } from "@/features/subjects/hooks";
+import { useUsers } from "@/features/users/hooks";
+import { useSettings, useUpdateSettings } from "@/features/settings/hooks";
+import type { CreateSubjectRequest } from "@/features/subjects/types";
 
 export function useSubjectsViewModel() {
-  const { db } = useLocalDatabase();
-  const teachers = db.users.filter((user) => user.role === "TEACHER");
-  const [form, setForm] = useState<CreateSubjectInput>({
+  const classesQuery = useClasses();
+  const subjectsQuery = useSubjects();
+  const usersQuery = useUsers();
+  const settingsQuery = useSettings();
+  const createMutation = useCreateSubject();
+  const deleteMutation = useDeleteSubject();
+  const updateSettings = useUpdateSettings();
+  const teachers = (usersQuery.data ?? []).filter((user) => user.role === "TEACHER");
+  const [form, setForm] = useState<CreateSubjectRequest>({
     name: "",
     coef: 2,
     semester: 1,
-    teacherId: teachers[0]?.id ?? "",
+    teacherId: "",
   });
+  const [threshold, setThresholdDraft] = useState(5);
 
-  const add = () => {
-    if (form.name.trim().length < 2 || form.coef < 1) {
-      toast.error("Nom ou coefficient invalide");
+  useEffect(() => {
+    if (teachers.length && !form.teacherId)
+      setForm((current) => ({ ...current, teacherId: teachers[0].id }));
+  }, [form.teacherId, teachers]);
+  useEffect(() => {
+    if (settingsQuery.data) setThresholdDraft(settingsQuery.data.threshold);
+  }, [settingsQuery.data]);
+
+  const add = async () => {
+    if (form.name.trim().length < 2 || form.coef < 1 || !form.teacherId) {
+      toast.error("Nom, coefficient ou enseignant invalide.");
       return;
     }
-    subjectsService.create(form);
+    await createMutation.mutateAsync(form);
     setForm((current) => ({ ...current, name: "" }));
-    toast.success("Matière ajoutée");
   };
   const remove = (id: string) => {
-    if (confirm("Supprimer cette matière ?")) subjectsService.remove(id);
+    if (confirm("Supprimer cette matière ?")) deleteMutation.mutate(id);
   };
-  const reset = () => {
-    if (confirm("Réinitialiser toutes les données de démo ?")) settingsService.resetAll();
-  };
-  const setThreshold = (value: number) => settingsService.setThreshold(value);
+  const setThreshold = (value: number) => setThresholdDraft(value);
+  const saveThreshold = () => updateSettings.mutate({ threshold: Math.max(1, threshold) });
+  const refetch = async () =>
+    Promise.all([
+      classesQuery.refetch(),
+      subjectsQuery.refetch(),
+      usersQuery.refetch(),
+      settingsQuery.refetch(),
+    ]);
 
   return {
-    classes: db.classes,
-    subjects: db.subjects,
-    users: db.users,
+    classes: classesQuery.data ?? [],
+    subjects: subjectsQuery.data ?? [],
+    users: usersQuery.data ?? [],
     teachers,
-    threshold: db.threshold,
+    threshold,
     form,
     setForm,
     add,
     remove,
-    reset,
+    reset: () => toast.error("La réinitialisation n’est pas disponible via l’API."),
     setThreshold,
+    saveThreshold,
+    isLoading:
+      classesQuery.isPending ||
+      subjectsQuery.isPending ||
+      usersQuery.isPending ||
+      settingsQuery.isPending,
+    error: classesQuery.error ?? subjectsQuery.error ?? usersQuery.error ?? settingsQuery.error,
+    refetch,
   };
 }

@@ -20,8 +20,29 @@ public class TimetableController : ControllerBase
     public async Task<ActionResult<List<SessionDto>>> ListSessions([FromQuery] string? classId, [FromQuery] string? teacherId)
     {
         var q = _db.TimetableSessions.AsNoTracking().AsQueryable();
+        var role = User.FindFirstValue(ClaimTypes.Role);
+        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub);
+        if (!Guid.TryParse(sub, out var userId)) return Unauthorized();
+
+        if (role == nameof(EdtRole.STUDENT))
+        {
+            var studentClassId = await _db.Users.Where(u => u.Id == userId && u.Role == EdtRole.STUDENT)
+                .Select(u => u.ClassId).SingleOrDefaultAsync();
+            q = studentClassId.HasValue ? q.Where(s => s.ClassId == studentClassId.Value) : q.Where(_ => false);
+        }
+        else if (role == nameof(EdtRole.PARENT))
+        {
+            var childClassId = await _db.Users.Where(u => u.Id == userId && u.Role == EdtRole.PARENT)
+                .Join(_db.Users.Where(child => child.Role == EdtRole.STUDENT), parent => parent.ChildId, child => (Guid?)child.Id, (_, child) => child.ClassId)
+                .SingleOrDefaultAsync();
+            q = childClassId.HasValue ? q.Where(s => s.ClassId == childClassId.Value) : q.Where(_ => false);
+        }
+        else if (role == nameof(EdtRole.TEACHER) && string.IsNullOrWhiteSpace(teacherId))
+        {
+            q = q.Where(s => s.TeacherId == userId);
+        }
         if (!string.IsNullOrWhiteSpace(classId) && Guid.TryParse(classId, out var cid)) q = q.Where(s => s.ClassId == cid);
-        if (!string.IsNullOrWhiteSpace(teacherId) && Guid.TryParse(teacherId, out var tid)) q = q.Where(s => s.TeacherId == tid);
+        if (role is "ADMIN" or "TEACHER" && !string.IsNullOrWhiteSpace(teacherId) && Guid.TryParse(teacherId, out var tid)) q = q.Where(s => s.TeacherId == tid);
         var list = await q.Select(s => new SessionDto(s.Id.ToString(), s.ClassId.ToString(), s.SubjectId.ToString(), s.TeacherId.ToString(), s.Day, s.Slot, s.Room)).ToListAsync();
         return Ok(list);
     }

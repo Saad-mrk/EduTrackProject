@@ -1,11 +1,15 @@
 import type { Subject } from "@/data/seed";
-import { apiRequest, endpoints } from "@/services/api-client";
+import { subjectsApi } from "@/features/subjects/api";
+import type { CreateSubjectRequest } from "@/features/subjects/types";
+export type CreateSubjectInput = CreateSubjectRequest;
 
-export interface CreateSubjectInput { name: string; coef: number; semester: 1 | 2; teacherId: string; }
-export interface SubjectsService { list(): Promise<Subject[]>; create(input: CreateSubjectInput): Promise<Subject>; remove(id: string): Promise<void>; }
-
+export interface SubjectsService {
+  list(): Promise<Subject[]>;
+  create(input: CreateSubjectRequest): Promise<Subject>;
+  remove(id: string): Promise<void>;
+}
 export const subjectsService: SubjectsService = {
-  async list() { return apiRequest<Subject[]>(endpoints.subjects.list); },
-  async create(input) { return apiRequest<Subject>(endpoints.subjects.create, { method: "POST", body: input }); },
-  async remove(id) { await apiRequest(endpoints.subjects.remove(id), { method: "DELETE" }); },
+  list: () => subjectsApi.list(),
+  create: (input) => subjectsApi.create(input),
+  remove: (id) => subjectsApi.remove(id),
 };

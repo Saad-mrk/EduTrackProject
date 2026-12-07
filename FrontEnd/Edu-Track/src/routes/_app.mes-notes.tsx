@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { Download } from "lucide-react";
 import { PageHeader, Panel, fmt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMyGradesViewModel } from "@/viewmodels/use-my-grades-view-model";
 
 export const Route = createFileRoute("/_app/mes-notes")({
+  beforeLoad: requireRoles("STUDENT", "PARENT"),
   head: () => ({
     meta: [
       { title: "Mes notes – EduTrack" },
@@ -17,13 +20,35 @@ export const Route = createFileRoute("/_app/mes-notes")({
 });
 
 function MyGrades() {
-  const { student, semester, setSemester, rows, general, mention } = useMyGradesViewModel();
+  const {
+    student,
+    semester,
+    setSemester,
+    rows,
+    general,
+    mention,
+    isLoading,
+    error,
+    refetch,
+    isParentLinked,
+  } = useMyGradesViewModel();
   if (!student) return null;
+  if (student.role === "PARENT" && !isParentLinked)
+    return (
+      <>
+        <PageHeader title="Notes de votre enfant" />
+        <Panel>
+          <p className="text-sm text-muted-foreground">
+            Le compte parent n’est pas encore associé à un élève.
+          </p>
+        </Panel>
+      </>
+    );
 
   return (
     <>
       <PageHeader
-        title={`Notes de ${student.name}`}
+        title={`Notes de ${student.role === "PARENT" ? "votre enfant" : student.name}`}
         desc={`Moyenne S${semester} : ${fmt(general)} · ${mention}`}
         action={
           <Button variant="outline" onClick={() => window.print()}>
@@ -44,7 +69,22 @@ function MyGrades() {
         ))}
       </div>
       <Panel>
-        {!rows.length ? (
+        {isLoading ? (
+          <div className="space-y-3" aria-label="Chargement des notes">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-10 w-full" />
+            ))}
+          </div>
+        ) : error ? (
+          <div role="alert" className="flex items-center justify-between gap-4 text-sm">
+            <span className="text-destructive">
+              {error instanceof Error ? error.message : "Impossible de charger les notes."}
+            </span>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        ) : !rows.length ? (
           <p className="text-sm text-muted-foreground">Aucune note pour ce semestre.</p>
         ) : (
           <table className="w-full text-sm">

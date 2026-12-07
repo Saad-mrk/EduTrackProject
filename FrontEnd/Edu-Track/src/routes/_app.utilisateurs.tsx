@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { Plus, Trash2 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -7,9 +8,10 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { Role } from "@/models";
-import { ROLES, useUsersViewModel } from "@/viewmodels/use-users-view-model";
+import { CREATABLE_ROLES, ROLES, useUsersViewModel } from "@/viewmodels/use-users-view-model";
 
 export const Route = createFileRoute("/_app/utilisateurs")({
+  beforeLoad: requireRoles("ADMIN"),
   head: () => ({
     meta: [
       { title: "Utilisateurs – EduTrack" },
@@ -39,6 +41,9 @@ function UsersPage() {
     create,
     toggleActive,
     remove,
+    isLoading,
+    error,
+    refetch,
   } = useUsersViewModel();
 
   return (
@@ -71,49 +76,66 @@ function UsersPage() {
             ))}
           </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-2">Nom</th>
-                <th>E-mail</th>
-                <th>Rôle</th>
-                <th>Actif</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {pageItems.map((user) => (
-                <tr key={user.id}>
-                  <td className="py-2.5 font-medium">{user.name}</td>
-                  <td className="text-muted-foreground">{user.email}</td>
-                  <td>
-                    <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                      {user.role}
-                    </span>
-                  </td>
-                  <td>
-                    <Switch
-                      checked={user.active}
-                      onCheckedChange={(value) => toggleActive(user.id, value)}
-                      aria-label="Activer"
-                    />
-                  </td>
-                  <td className="text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label="Supprimer"
-                      onClick={() => remove(user.id, user.name)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </td>
+        {isLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Chargement des utilisateurs…
+          </p>
+        ) : error ? (
+          <div role="alert" className="flex items-center justify-between py-6 text-sm">
+            <span className="text-destructive">
+              {error instanceof Error ? error.message : "Impossible de charger les utilisateurs."}
+            </span>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        ) : list.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Aucun utilisateur.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2">Nom</th>
+                  <th>E-mail</th>
+                  <th>Rôle</th>
+                  <th>Actif</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {pageItems.map((user) => (
+                  <tr key={user.id}>
+                    <td className="py-2.5 font-medium">{user.name}</td>
+                    <td className="text-muted-foreground">{user.email}</td>
+                    <td>
+                      <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                        {user.role}
+                      </span>
+                    </td>
+                    <td>
+                      <Switch
+                        checked={user.active}
+                        onCheckedChange={(value) => toggleActive(user.id, value)}
+                        aria-label="Activer"
+                      />
+                    </td>
+                    <td className="text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Supprimer"
+                        onClick={() => remove(user.id, user.name)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="mt-4 flex items-center justify-end gap-2 text-sm">
           <Button
             variant="outline"
@@ -161,9 +183,11 @@ function UsersPage() {
               <select
                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                 value={form.role}
-                onChange={(event) => setForm({ ...form, role: event.target.value as Role })}
+                onChange={(event) =>
+                  setForm({ ...form, role: event.target.value as Exclude<Role, "PARENT"> })
+                }
               >
-                {ROLES.map((item) => (
+                {CREATABLE_ROLES.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>

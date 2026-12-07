@@ -2,8 +2,9 @@ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { Bell, GraduationCap, LogOut, Menu } from "lucide-react";
 import { useAppLayoutViewModel } from "@/viewmodels/use-app-layout-view-model";
+import { requireAuth } from "@/features/auth/guards";
 
-export const Route = createFileRoute("/_app")({ component: AppLayout });
+export const Route = createFileRoute("/_app")({ beforeLoad: requireAuth, component: AppLayout });
 
 function AppLayout() {
   const { user, unread, items, roleLabel, logout } = useAppLayoutViewModel();

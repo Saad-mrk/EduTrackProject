@@ -25,7 +25,10 @@ public class AnalyticsController : ControllerBase
             a.Reason)).ToListAsync();
         var classes = await _db.Classes.AsNoTracking().Select(c => new ClassDto(c.Id.ToString(), c.Name, c.Filiere)).ToListAsync();
         var subjects = await _db.Subjects.AsNoTracking().Select(s => new SubjectDto(s.Id.ToString(), s.Name, s.Coef, s.Semester, s.TeacherId.ToString())).ToListAsync();
-        var users = await _db.Users.AsNoTracking().Select(u => new AuthUserDto(u.Id.ToString(), u.Name, u.Email, u.Role.ToString(), u.IsActive, u.ClassId != null ? u.ClassId.ToString() : null)).ToListAsync();
+        var users = await _db.Users.AsNoTracking().Select(u => new AuthUserDto(
+            u.Id.ToString(), u.Name, u.Email, u.Role.ToString(), u.IsActive,
+            u.ClassId != null ? u.ClassId.ToString() : null,
+            u.ChildId != null ? u.ChildId.ToString() : null)).ToListAsync();
         return Ok(new AnalyticsAbsencesDto(absences, classes, subjects, users));
     }
 }

@@ -1,9 +1,7 @@
 ﻿using System.Text;
 using EduTrack_api.Auth;
-using EduTrack_api.Data.Extensions;
 using EduTrack_api.Data.School.Extensions;
 using EduTrack_api.Data.School.Seed;
-using EduTrack_api.Data.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -11,7 +9,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllers();
-builder.Services.AddPortfolioDataAccess(builder.Configuration);
 builder.Services.AddEduTrackDataAccess(builder.Configuration);
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
@@ -63,11 +60,6 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    using (var scope = app.Services.CreateScope())
-    {
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseSeeder");
-        await DatabaseSeeder.SeedAsync(app.Services, app.Environment, logger);
-    }
     using (var scope = app.Services.CreateScope())
     {
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("EduTrackDataSeeder");

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { useState } from "react";
 import { Clock, MapPin, Pencil, Plus, Trash2, User as UserIcon, X } from "lucide-react";
 import { PageHeader } from "@/components/shared";
@@ -6,6 +7,7 @@ import type { Klass, Session, Subject, User } from "@/models";
 import { useTimetableViewModel } from "@/viewmodels/use-timetable-view-model";
 
 export const Route = createFileRoute("/_app/emploi-du-temps")({
+  beforeLoad: requireRoles("ADMIN", "TEACHER", "STUDENT", "PARENT"),
   head: () => ({
     meta: [
       { title: "Emploi du temps — EduTrack" },
@@ -74,6 +76,25 @@ function Timetable() {
           </div>
         }
       />
+      {vm.isLoading ? (
+        <p className="mb-4 text-sm text-muted-foreground">Chargement de l’emploi du temps…</p>
+      ) : vm.error ? (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between rounded-lg border border-destructive/30 p-3 text-sm"
+        >
+          <span className="text-destructive">
+            {vm.error instanceof Error
+              ? vm.error.message
+              : "Impossible de charger l’emploi du temps."}
+          </span>
+          <button className="underline" onClick={() => void vm.refetch()}>
+            Réessayer
+          </button>
+        </div>
+      ) : vm.sessions.length === 0 ? (
+        <p className="mb-4 text-sm text-muted-foreground">Aucune séance à afficher.</p>
+      ) : null}
       <div className="mb-4 flex flex-wrap gap-2">
         {(["all", ...vm.days.map((_, index) => index)] as const).map((value) => (
           <button
@@ -177,7 +198,7 @@ function Timetable() {
           isNew={vm.isNew}
           classes={vm.classes}
           subjects={vm.subjects}
-          teachers={vm.teachers}
+          teachers={vm.teachers.map((user) => ({ ...user, classId: user.classId ?? undefined }))}
           days={vm.days}
           slots={vm.slots}
           onClose={vm.closeEdit}

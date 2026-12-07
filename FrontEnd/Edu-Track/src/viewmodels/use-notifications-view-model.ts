@@ -1,11 +1,19 @@
-import { useLocalDatabase } from "@/data/use-local-database";
-import { notificationsService } from "@/services/notifications.service";
+import {
+  useNotifications,
+  useMarkAllNotificationsRead,
+  useToggleNotification,
+} from "@/features/notifications/hooks";
 
 export function useNotificationsViewModel() {
-  const { db } = useLocalDatabase();
+  const query = useNotifications();
+  const toggleMutation = useToggleNotification();
+  const readAllMutation = useMarkAllNotificationsRead();
   return {
-    notifications: db.notifications,
-    toggle: (id: string) => notificationsService.toggle(id),
-    markAllRead: () => notificationsService.markAllRead(),
+    notifications: query.data ?? [],
+    isLoading: query.isPending,
+    error: query.error,
+    refetch: query.refetch,
+    toggle: (id: string) => toggleMutation.mutate(id),
+    markAllRead: () => readAllMutation.mutate(),
   };
 }

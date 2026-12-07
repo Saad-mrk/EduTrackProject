@@ -26,6 +26,12 @@ public class AttendanceController : ControllerBase
         var q = _db.Absences.AsNoTracking().AsQueryable();
         if (role == "STUDENT")
             q = q.Where(a => a.StudentId == uid);
+        else if (role == "PARENT")
+        {
+            var childId = await _db.Users.Where(u => u.Id == uid && u.Role == EdtRole.PARENT)
+                .Select(u => u.ChildId).SingleOrDefaultAsync();
+            q = childId.HasValue ? q.Where(a => a.StudentId == childId.Value) : q.Where(_ => false);
+        }
         else if (!string.IsNullOrWhiteSpace(studentId) && Guid.TryParse(studentId, out var sid))
             q = q.Where(a => a.StudentId == sid);
 
@@ -33,7 +39,7 @@ public class AttendanceController : ControllerBase
             q = q.Where(a => a.SubjectId == subjId);
         if (!string.IsNullOrWhiteSpace(date) && DateOnly.TryParse(date, out var d))
             q = q.Where(a => a.Date == d);
-        if (!string.IsNullOrWhiteSpace(classId) && Guid.TryParse(classId, out var cid) && role != "STUDENT")
+        if (!string.IsNullOrWhiteSpace(classId) && Guid.TryParse(classId, out var cid) && role is not ("STUDENT" or "PARENT"))
         {
             var studentIds = await _db.Users.Where(u => u.ClassId == cid && u.Role == EdtRole.STUDENT).Select(u => u.Id).ToListAsync();
             q = q.Where(a => studentIds.Contains(a.StudentId));

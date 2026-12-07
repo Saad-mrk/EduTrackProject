@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { Check, X } from "lucide-react";
 import { PageHeader, Panel } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { AttendanceMark } from "@/services/attendance.service";
 import { useAttendanceViewModel } from "@/viewmodels/use-attendance-view-model";
 
 export const Route = createFileRoute("/_app/appel")({
+  beforeLoad: requireRoles("TEACHER"),
   head: () => ({
     meta: [
       { title: "Appel & Justificatifs – EduTrack" },
@@ -45,7 +48,37 @@ function Attendance() {
     save,
     pending,
     decide,
+    pendingLoading,
+    pendingError,
+    refetchPending,
+    isSaving,
+    listsLoading,
+    listsError,
+    refetchLists,
   } = useAttendanceViewModel();
+
+  if (listsLoading) {
+    return (
+      <>
+        <PageHeader title="Appel" desc="Chargement des classes et élèves…" />
+        <div className="space-y-3" aria-label="Chargement des élèves">
+          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+        </div>
+      </>
+    );
+  }
+
+  if (listsError) {
+    return (
+      <>
+        <PageHeader title="Appel" />
+        <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/30 p-4 text-sm">
+          <span className="text-destructive">{listsError instanceof Error ? listsError.message : "Impossible de charger les classes et élèves."}</span>
+          <Button variant="outline" onClick={() => void refetchLists()}>Réessayer</Button>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -56,7 +89,9 @@ function Attendance() {
             <Button variant="outline" onClick={resetMarks}>
               Tout présent
             </Button>
-            <Button onClick={save}>Valider l'appel</Button>
+            <Button onClick={save} disabled={isSaving || !students.length || !subjectId}>
+              {isSaving ? "Enregistrement…" : "Valider l'appel"}
+            </Button>
           </div>
         }
       />
@@ -94,7 +129,7 @@ function Attendance() {
         </select>
       </div>
       <Panel>
-        <ul className="divide-y">
+        {students.length === 0 ? <p className="text-sm text-muted-foreground">Aucun élève ne vous est affecté dans cette classe.</p> : <ul className="divide-y">
           {students.map((student) => (
             <li
               key={student.id}
@@ -116,10 +151,27 @@ function Attendance() {
               </div>
             </li>
           ))}
-        </ul>
+        </ul>}
       </Panel>
       <Panel title={`Justificatifs en attente (${pending.length})`} className="mt-6">
-        {!pending.length ? (
+        {pendingLoading ? (
+          <div className="space-y-3" aria-label="Chargement des justificatifs">
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="h-10 w-full" />
+            ))}
+          </div>
+        ) : pendingError ? (
+          <div role="alert" className="flex items-center justify-between gap-4 text-sm">
+            <span className="text-destructive">
+              {pendingError instanceof Error
+                ? pendingError.message
+                : "Impossible de charger les justificatifs."}
+            </span>
+            <Button variant="outline" onClick={() => void refetchPending()}>
+              Réessayer
+            </Button>
+          </div>
+        ) : !pending.length ? (
           <p className="text-sm text-muted-foreground">Aucun justificatif à traiter.</p>
         ) : (
           <ul className="divide-y text-sm">

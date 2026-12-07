@@ -8,7 +8,8 @@ public record AuthUserDto(
     string Email,
     string Role,
     bool Active,
-    string? ClassId);
+    string? ClassId,
+    string? ChildId);
 
 public record LoginResponse(AuthUserDto User, string AccessToken, string RefreshToken);
 
