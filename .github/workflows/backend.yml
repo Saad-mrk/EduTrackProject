@@ -9,6 +9,20 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: edutrack
+          POSTGRES_PASSWORD: edutrack
+          POSTGRES_DB: edutrack_prod
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,6 +37,12 @@ jobs:
 
       - name: Build
         run: dotnet build Backend/EduTrack-api/EduTrack-api.sln --configuration Release --no-restore
+
+      - name: Migrate & Seed
+        run: dotnet ef database update --project Backend/EduTrack-api/EduTrack-api/EduTrack-api.csproj
+        env:
+          ConnectionStrings__EduTrack: Host=localhost;Port=5432;Database=edutrack_prod;Username=edutrack;Password=edutrack
+          ASPNETCORE_ENVIRONMENT: Production
 
       - name: Test
         working-directory: infrastructure/runner
