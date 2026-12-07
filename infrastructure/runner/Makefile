@@ -6,8 +6,13 @@ PROD_COMPOSE_FILES = $(BASE_COMPOSE_FILES) -f ../docker-compose.nginx.prod.yml
 LOCAL_COMPOSE = docker compose --env-file ../.env $(LOCAL_COMPOSE_FILES)
 PROD_COMPOSE = docker compose --env-file ../.env $(PROD_COMPOSE_FILES)
 
+REPO_ROOT := $(abspath $(CURDIR)/../..)
+BACKEND_SOLUTION := $(REPO_ROOT)/Backend/EduTrack-api/EduTrack-api.sln
+FRONTEND_DIR := $(REPO_ROOT)/FrontEnd/Edu-Track
+
 .PHONY: up-local down-local restart-local logs-local ps-local build-local clean-local \
-        up-prod down-prod restart-prod logs-prod ps-prod build-prod clean-prod
+        up-prod down-prod restart-prod logs-prod ps-prod build-prod clean-prod \
+        test-backend test-frontend test
 
 # --- Local ---
 up-local:
@@ -50,3 +55,12 @@ build-prod:
 
 clean-prod:
 	$(PROD_COMPOSE) down -v --remove-orphans
+
+# --- Tests ---
+test-backend:
+	dotnet test "$(BACKEND_SOLUTION)"
+
+test-frontend:
+	cd "$(FRONTEND_DIR)" && npm test -- --run
+
+test: test-backend test-frontend
