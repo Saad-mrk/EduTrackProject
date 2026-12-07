@@ -7,13 +7,13 @@ import { requireAuth } from "@/features/auth/guards";
 export const Route = createFileRoute("/_app")({ beforeLoad: requireAuth, component: AppLayout });
 
 function AppLayout() {
-  const { user, unread, items, roleLabel, logout } = useAppLayoutViewModel();
+  const { user, isLoading, unread, items, roleLabel, logout } = useAppLayoutViewModel();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (user === null) nav({ to: "/" });
-  }, [user, nav]);
+    if (!isLoading && user === null) nav({ to: "/" });
+  }, [user, isLoading, nav]);
 
   if (!user) {
     return (

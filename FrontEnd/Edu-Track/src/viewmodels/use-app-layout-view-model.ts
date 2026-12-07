@@ -63,12 +63,13 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export function useAppLayoutViewModel() {
-  const { user: session, logout } = useAuth();
+  const { user: session, isLoading, logout } = useAuth();
   const notifications = useNotifications();
   const unread = notifications.data?.filter((notification) => !notification.read).length ?? 0;
   const items = session ? NAV_ITEMS.filter((item) => item.roles.includes(session.role)) : [];
   return {
     user: session,
+    isLoading,
     unread,
     items,
     roleLabel: session ? ROLE_LABELS[session.role] : "",
