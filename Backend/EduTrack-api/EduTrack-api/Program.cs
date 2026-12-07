@@ -4,8 +4,15 @@ using EduTrack_api.Data.School.Extensions;
 using EduTrack_api.Data.School.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .WriteTo.Console()
+    .WriteTo.Seq(context.Configuration["SEQ_URL"] ?? context.Configuration["Seq:ServerUrl"] ?? "http://localhost:5341")
+    .Enrich.FromLogContext());
 
 // Add services to the container.
 builder.Services.AddControllers();
