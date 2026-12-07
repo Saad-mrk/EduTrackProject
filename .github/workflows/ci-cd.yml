@@ -3,12 +3,14 @@ name: EduTrack CI/CD
 on:
   push:
     branches:
+      - main
       - develop
       - main
     tags:
       - "v*"
   pull_request:
     branches:
+      - main
       - develop
   workflow_dispatch:
 
