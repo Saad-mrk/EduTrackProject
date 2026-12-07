@@ -19,6 +19,8 @@ services:
       SEED_EDT_STUDENT_PASSWORD: ${SEED_EDT_STUDENT_PASSWORD:-Password123!}
       SEED_EDT_PARENT_PASSWORD: ${SEED_EDT_PARENT_PASSWORD:-Password123!}
       SEQ_URL: ${SEQ_URL:-http://seq:5341}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-edutrack-api}
     ports:
       - "${BACKEND_PORT:-8080}:${BACKEND_PORT:-8080}"
     depends_on:
