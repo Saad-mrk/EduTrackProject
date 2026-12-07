@@ -15,9 +15,9 @@ jobs:
         include:
           - name: backend
             context: Backend/EduTrack-api
-            dockerfile: EduTrack-api/Dockerfile
+            dockerfile: Backend/EduTrack-api/EduTrack-api/Dockerfile
           - name: frontend
-            context: .
+            context: FrontEnd/Edu-Track
             dockerfile: FrontEnd/Edu-Track/Dockerfile
 
     steps:
