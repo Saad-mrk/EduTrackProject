@@ -11,7 +11,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_HTTP_PORTS: ${BACKEND_PORT:-8080}
+      ConnectionStrings__EduTrack: ${CONNECTION_STRING}
       ConnectionStrings__DefaultConnection: ${CONNECTION_STRING}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-EduTrack-local-development-signing-key-2026}
+      SEED_EDT_ADMIN_PASSWORD: ${SEED_EDT_ADMIN_PASSWORD:-Password123!}
+      SEED_EDT_TEACHER_PASSWORD: ${SEED_EDT_TEACHER_PASSWORD:-Password123!}
+      SEED_EDT_STUDENT_PASSWORD: ${SEED_EDT_STUDENT_PASSWORD:-Password123!}
+      SEED_EDT_PARENT_PASSWORD: ${SEED_EDT_PARENT_PASSWORD:-Password123!}
     ports:
       - "${BACKEND_PORT:-8080}:${BACKEND_PORT:-8080}"
     depends_on:

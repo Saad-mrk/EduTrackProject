@@ -1,22 +1,38 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { uid } from "@/data/local-database";
-import { useLocalDatabase } from "@/data/use-local-database";
 import { DAYS, SLOTS, type Session } from "@/models";
-import { timetableService } from "@/services/timetable.service";
+import { useAuth } from "@/features/auth/hooks";
+import { useClasses } from "@/features/classes/hooks";
+import { useSubjects } from "@/features/subjects/hooks";
+import { useUsers } from "@/features/users/hooks";
+import {
+  useTimetable,
+  useSaveTimetableSession,
+  useDeleteTimetableSession,
+} from "@/features/timetable/hooks";
 
 export function useTimetableViewModel() {
-  const { db, session } = useLocalDatabase();
-  const all = timetableService.list();
+  const { user: session } = useAuth();
+  const classesQuery = useClasses();
+  const subjectsQuery = useSubjects();
+  const usersQuery = useUsers({}, session?.role === "ADMIN");
+  const timetableQuery = useTimetable();
+  const saveMutation = useSaveTimetableSession();
+  const deleteMutation = useDeleteTimetableSession();
+  const classes = classesQuery.data ?? [];
+  const subjects = subjectsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
+  const all = timetableQuery.data ?? [];
   const isAdmin = session?.role === "ADMIN";
   const isTeacher = session?.role === "TEACHER";
   const ownClass =
     session?.role === "STUDENT"
       ? session.classId
       : session?.role === "PARENT"
-        ? db.users.find((user) => user.id === session.childId)?.classId
+        ? classes[0]?.id
         : undefined;
-  const defaultClassId = ownClass ?? (isTeacher ? "mine" : (db.classes[0]?.id ?? ""));
+  const defaultClassId = ownClass ?? (isTeacher ? "mine" : (classes[0]?.id ?? ""));
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const classId = selectedClassId ?? defaultClassId;
   const [day, setDay] = useState<number | "all">("all");
@@ -28,11 +44,14 @@ export function useTimetableViewModel() {
   );
   const today = (new Date().getDay() + 6) % 7;
 
-  const subjectName = (id: string) => db.subjects.find((subject) => subject.id === id)?.name ?? "";
-  const teacherName = (id: string) => db.users.find((user) => user.id === id)?.name ?? "";
-  const className = (id: string) => db.classes.find((klass) => klass.id === id)?.name ?? "";
+  const subjectName = (id: string) => subjects.find((subject) => subject.id === id)?.name ?? "";
+  const teacherName = (id: string) => {
+    if (session?.id === id) return session.name;
+    return users.find((user) => user.id === id)?.name ?? "";
+  };
+  const className = (id: string) => classes.find((klass) => klass.id === id)?.name ?? "";
   const blank = (targetDay: number, targetSlot: number): Session => {
-    const subject = db.subjects[0];
+    const subject = subjects[0];
     return {
       id: `new-${uid()}`,
       classId,
@@ -47,7 +66,7 @@ export function useTimetableViewModel() {
   const openNew = () => setEdit(blank(day === "all" ? 0 : day, 0));
   const openEdit = (item: Session) => setEdit(item);
 
-  const submit = (next: Session) => {
+  const submit = async (next: Session) => {
     const clash = all.find(
       (item) =>
         item.id !== next.id &&
@@ -64,11 +83,10 @@ export function useTimetableViewModel() {
       return;
     }
     const payload = next.id.startsWith("new-") ? { ...next, id: uid() } : next;
-    timetableService.save(payload);
-    toast.success("Cours enregistré");
+    await saveMutation.mutateAsync(payload);
     setEdit(null);
   };
-  const remove = (item: Session) => {
+  const remove = async (item: Session) => {
     if (
       !confirm(
         `Supprimer ${subjectName(item.subjectId)} (${DAYS[item.day]}, ${SLOTS[item.slot]}) ?`,
@@ -76,16 +94,17 @@ export function useTimetableViewModel() {
     ) {
       return;
     }
-    timetableService.remove(item.id);
-    toast.success("Cours supprimé");
+    await deleteMutation.mutateAsync(item.id);
     setEdit(null);
   };
 
   return {
     user: session,
-    classes: db.classes,
-    subjects: db.subjects,
-    teachers: db.users.filter((user) => user.role === "TEACHER"),
+    classes,
+    subjects,
+    teachers: users
+      .filter((user) => user.role === "TEACHER")
+      .map((user) => ({ ...user, classId: user.classId ?? undefined })),
     ownClass,
     isAdmin,
     isTeacher,
@@ -106,6 +125,20 @@ export function useTimetableViewModel() {
     closeEdit: () => setEdit(null),
     submit,
     remove,
+    isLoading:
+      classesQuery.isPending ||
+      subjectsQuery.isPending ||
+      timetableQuery.isPending ||
+      (session?.role === "ADMIN" && usersQuery.isPending),
+    error: classesQuery.error ?? subjectsQuery.error ?? timetableQuery.error ?? usersQuery.error,
+    refetch: () =>
+      Promise.all([
+        classesQuery.refetch(),
+        subjectsQuery.refetch(),
+        timetableQuery.refetch(),
+        usersQuery.refetch(),
+      ]),
+    isSaving: saveMutation.isPending || deleteMutation.isPending,
     subjectName,
     teacherName,
     className,

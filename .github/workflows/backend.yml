@@ -25,4 +25,5 @@ jobs:
         run: dotnet build Backend/EduTrack-api/EduTrack-api.sln --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test Backend/EduTrack-api/EduTrack-api.sln --configuration Release --no-build --verbosity normal
+        working-directory: infrastructure/runner
+        run: make test-backend

@@ -1,25 +1,25 @@
-import { getDb } from "@/data/local-database";
 import type { Absence, Klass, Subject, User } from "@/models";
-
+import { analyticsApi } from "@/features/analytics/api";
 export interface AbsenceAnalysisData {
   absences: Absence[];
   classes: Klass[];
   subjects: Subject[];
   users: User[];
 }
-
 export interface AnalyticsService {
-  absenceData(): AbsenceAnalysisData;
+  absenceData(): Promise<AbsenceAnalysisData>;
 }
-
 export const analyticsService: AnalyticsService = {
-  absenceData() {
-    const db = getDb();
+  async absenceData() {
+    const data = await analyticsApi.absences();
     return {
-      absences: db.absences,
-      classes: db.classes,
-      subjects: db.subjects,
-      users: db.users,
+      absences: data.absences.map(({ reason, ...absence }) => ({
+        ...absence,
+        reason: reason ?? undefined,
+      })),
+      classes: data.classes,
+      subjects: data.subjects,
+      users: data.users.map(({ classId, ...user }) => ({ ...user, classId: classId ?? undefined })),
     };
   },
 };

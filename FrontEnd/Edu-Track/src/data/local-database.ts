@@ -1,11 +1,9 @@
-import { buildSeed, type DB, type User } from "@/data/seed";
+import { buildSeed, type DB } from "@/data/seed";
 
 const DB_KEY = "edutrack-db-v1";
-const AUTH_KEY = "edutrack-auth";
 
 let db: DB = buildSeed();
 let loaded = false;
-let sessionId: string | null | undefined;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -23,21 +21,9 @@ function load() {
   }
 }
 
-function readSessionId(): string | null {
-  if (typeof window === "undefined") return null;
-  if (sessionId === undefined) sessionId = localStorage.getItem(AUTH_KEY);
-  return sessionId;
-}
-
 export function getDb(): DB {
   load();
   return db;
-}
-
-export function getSession(): User | null {
-  const id = readSessionId();
-  if (!id) return null;
-  return getDb().users.find((user) => user.id === id) ?? null;
 }
 
 export function subscribe(listener: () => void): () => void {
@@ -58,15 +44,6 @@ export function updateDb(updater: (current: DB) => DB): DB {
 
 export function resetDb() {
   updateDb(() => buildSeed());
-}
-
-export function setSession(user: User | null) {
-  sessionId = user?.id ?? null;
-  if (typeof window !== "undefined") {
-    if (sessionId) localStorage.setItem(AUTH_KEY, sessionId);
-    else localStorage.removeItem(AUTH_KEY);
-  }
-  notify();
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9);

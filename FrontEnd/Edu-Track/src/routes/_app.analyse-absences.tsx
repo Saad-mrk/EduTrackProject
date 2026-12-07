@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import {
   Area,
   AreaChart,
@@ -13,9 +14,12 @@ import {
 } from "recharts";
 import { CalendarX, Clock, Percent, ShieldCheck } from "lucide-react";
 import { PageHeader, Panel, StatCard } from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAbsenceAnalysisViewModel } from "@/viewmodels/use-absence-analysis-view-model";
 
 export const Route = createFileRoute("/_app/analyse-absences")({
+  beforeLoad: requireRoles("ADMIN", "TEACHER"),
   head: () => ({
     meta: [
       { title: "Analyse des absences — EduTrack" },
@@ -37,6 +41,35 @@ const sel = "rounded-lg border bg-card px-3 py-2 text-sm";
 
 function Analysis() {
   const vm = useAbsenceAnalysisViewModel();
+  if (vm.isLoading)
+    return (
+      <>
+        <PageHeader title="Analyse des absences" desc="Comparez les mois, filières et classes" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-28" />
+          ))}
+        </div>
+        <Skeleton className="mt-6 h-80" />
+      </>
+    );
+  if (vm.error)
+    return (
+      <>
+        <PageHeader title="Analyse des absences" />
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-lg border border-destructive/30 p-4 text-sm"
+        >
+          <span className="text-destructive">
+            {vm.error instanceof Error ? vm.error.message : "Impossible de charger les analyses."}
+          </span>
+          <Button variant="outline" onClick={() => void vm.refetch()}>
+            Réessayer
+          </Button>
+        </div>
+      </>
+    );
 
   return (
     <>

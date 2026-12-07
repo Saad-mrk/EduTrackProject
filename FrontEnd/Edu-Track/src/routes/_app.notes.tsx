@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { Sigma, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader, Panel, StatCard, fmt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { EvalType } from "@/lib/grades";
 import { useGradeEntryViewModel } from "@/viewmodels/use-grade-entry-view-model";
 
 export const Route = createFileRoute("/_app/notes")({
+  beforeLoad: requireRoles("TEACHER"),
   head: () => ({
     meta: [
       { title: "Saisie des notes – EduTrack" },
@@ -37,7 +40,34 @@ function GradeEntry() {
     invalid,
     stats,
     save,
+    isLoading,
+    error,
+    refetch,
+    isSaving,
   } = useGradeEntryViewModel();
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader title="Saisie des notes" desc="Chargement des classes et élèves…" />
+        <div className="space-y-3" aria-label="Chargement de la saisie des notes">
+          {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+        </div>
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        <PageHeader title="Saisie des notes" />
+        <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/30 p-4 text-sm">
+          <span className="text-destructive">{error instanceof Error ? error.message : "Impossible de charger les classes et élèves."}</span>
+          <Button variant="outline" onClick={() => void refetch()}>Réessayer</Button>
+        </div>
+      </>
+    );
+  }
 
   if (!mySubjects.length) {
     return <PageHeader title="Saisie des notes" desc="Aucune matière ne vous est attribuée." />;
@@ -48,8 +78,8 @@ function GradeEntry() {
       <PageHeader
         title="Saisie des notes"
         action={
-          <Button onClick={save} disabled={invalid}>
-            Enregistrer tout
+          <Button onClick={() => void save()} disabled={invalid || isSaving || students.length === 0}>
+            {isSaving ? "Enregistrement…" : "Enregistrer tout"}
           </Button>
         }
       />
@@ -95,37 +125,43 @@ function GradeEntry() {
         <StatCard label="Note min" value={stats.min ?? "—"} icon={TrendingDown} tone="warning" />
       </div>
       <Panel>
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th className="py-2">Étudiant</th>
-              <th className="w-32">Note /20</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {students.map((student) => {
-              const bad = isInvalid(student.id);
-              return (
-                <tr key={student.id}>
-                  <td className="py-2">{student.name}</td>
-                  <td>
-                    <Input
-                      type="number"
-                      step="0.25"
-                      min={0}
-                      max={20}
-                      value={values[student.id]}
-                      onChange={(event) => setValue(student.id, event.target.value)}
-                      aria-invalid={bad}
-                      className={bad ? "border-destructive" : ""}
-                    />
-                    {bad && <p className="text-xs text-destructive">Entre 0 et 20</p>}
-                  </td>
+        {students.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">Aucun élève dans cette classe.</p>
+        ) : (
+          <>
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2">Étudiant</th>
+                  <th className="w-32">Note /20</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody className="divide-y">
+                {students.map((student) => {
+                  const bad = isInvalid(student.id);
+                  return (
+                    <tr key={student.id}>
+                      <td className="py-2">{student.name}</td>
+                      <td>
+                        <Input
+                          type="number"
+                          step="0.25"
+                          min={0}
+                          max={20}
+                          value={values[student.id]}
+                          onChange={(event) => setValue(student.id, event.target.value)}
+                          aria-invalid={bad}
+                          className={bad ? "border-destructive" : ""}
+                        />
+                        {bad && <p className="text-xs text-destructive">Entre 0 et 20</p>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
       </Panel>
     </>
   );

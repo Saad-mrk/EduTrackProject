@@ -1,28 +1,32 @@
-import { DEMO_PASSWORD, type User } from "@/data/seed";
-import { getDb, getSession, setSession } from "@/data/local-database";
+import type { User } from "@/data/seed";
+import { authApi } from "@/features/auth/api";
+import type { LoginRequest } from "@/features/auth/types";
 
-export interface LoginInput {
-  email: string;
-  password: string;
+function toUser(user: Awaited<ReturnType<typeof authApi.session>>): User | null {
+  if (!user) return null;
+  return { ...user, classId: user.classId ?? undefined, childId: user.childId ?? undefined };
 }
 
 export interface AuthService {
-  getSession(): User | null;
-  login(input: LoginInput): User | null;
-  logout(): void;
+  getSession(): Promise<User | null>;
+  login(input: LoginRequest): Promise<User | null>;
+  logout(): Promise<void>;
 }
 
 export const authService: AuthService = {
-  getSession,
-  login({ email, password }) {
-    const user = getDb().users.find(
-      (candidate) => candidate.email.toLowerCase() === email.toLowerCase() && candidate.active,
-    );
-    if (!user || password !== DEMO_PASSWORD) return null;
-    setSession(user);
-    return user;
+  async getSession() {
+    try {
+      return toUser(await authApi.session());
+    } catch {
+      return null;
+    }
   },
-  logout() {
-    setSession(null);
+  async login(input) {
+    try {
+      return toUser((await authApi.login(input)).user);
+    } catch {
+      return null;
+    }
   },
+  logout: () => authApi.logout(),
 };

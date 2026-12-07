@@ -11,9 +11,9 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useLocalDatabase } from "@/data/use-local-database";
 import type { Role } from "@/models";
-import { authService } from "@/services/auth.service";
+import { useAuth } from "@/features/auth/hooks";
+import { useNotifications } from "@/features/notifications/hooks";
 
 export interface NavItem {
   to: string;
@@ -63,14 +63,15 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export function useAppLayoutViewModel() {
-  const { db, session } = useLocalDatabase();
-  const unread = db.notifications.filter((notification) => !notification.read).length;
+  const { user: session, logout } = useAuth();
+  const notifications = useNotifications();
+  const unread = notifications.data?.filter((notification) => !notification.read).length ?? 0;
   const items = session ? NAV_ITEMS.filter((item) => item.roles.includes(session.role)) : [];
   return {
     user: session,
     unread,
     items,
     roleLabel: session ? ROLE_LABELS[session.role] : "",
-    logout: () => authService.logout(),
+    logout: () => logout.mutate(),
   };
 }

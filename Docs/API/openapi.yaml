@@ -1,0 +1,671 @@
+openapi: 3.0.3
+info:
+  title: EduTrack API (Frontend-aligned, inferred)
+  description: |
+    API contract inferred from the EduTrack React frontend (services/api-client.ts and service modules).
+    No EduTrack controllers are implemented in the backend yet; this spec is a target design.
+  version: 0.1.0
+servers:
+  - url: /api
+    description: Default (VITE_API_BASE_URL)
+tags:
+  - name: Auth
+  - name: Users
+  - name: Classes
+  - name: Subjects
+  - name: Grades
+  - name: Attendance
+  - name: Notifications
+  - name: Timetable
+  - name: Settings
+  - name: Analytics
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Unauthorized
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout
+      responses:
+        '204':
+          description: No Content
+  /auth/session:
+    get:
+      tags: [Auth]
+      summary: Get current session user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+  /users:
+    get:
+      tags: [Users]
+      summary: List users
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+    post:
+      tags: [Users]
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /users/{id}:
+    put:
+      tags: [Users]
+      summary: Update user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    delete:
+      tags: [Users]
+      summary: Delete user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No Content
+  /classes:
+    get:
+      tags: [Classes]
+      summary: List classes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Klass'
+  /subjects:
+    get:
+      tags: [Subjects]
+      summary: List subjects
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subject'
+    post:
+      tags: [Subjects]
+      summary: Create subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubjectRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+  /subjects/{id}:
+    delete:
+      tags: [Subjects]
+      summary: Delete subject
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No Content
+  /grades:
+    get:
+      tags: [Grades]
+      summary: List grades
+      parameters:
+        - name: classId
+          in: query
+          schema:
+            type: string
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [DS, EXAM, TP]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Grade'
+  /grades/bulk:
+    post:
+      tags: [Grades]
+      summary: Bulk save grades
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkGradesRequest'
+      responses:
+        '200':
+          description: OK
+  /absences:
+    get:
+      tags: [Attendance]
+      summary: List absences
+      parameters:
+        - name: classId
+          in: query
+          schema:
+            type: string
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Absence'
+    post:
+      tags: [Attendance]
+      summary: Record attendance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordAttendanceRequest'
+      responses:
+        '201':
+          description: Created
+  /absences/{id}/decision:
+    post:
+      tags: [Attendance]
+      summary: Decide absence justification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approved:
+                  type: boolean
+              required: [approved]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+  /absences/{id}/justification:
+    post:
+      tags: [Attendance]
+      summary: Submit justification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required: [reason]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+  /notifications/{id}:
+    patch:
+      tags: [Notifications]
+      summary: Update notification (e.g. read toggle)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                read:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications read
+      responses:
+        '204':
+          description: No Content
+  /timetable/sessions:
+    get:
+      tags: [Timetable]
+      summary: List timetable sessions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+    put:
+      tags: [Timetable]
+      summary: Create or update a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Session'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+  /timetable/sessions/{id}:
+    delete:
+      tags: [Timetable]
+      summary: Delete a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No Content
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Get settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+    put:
+      tags: [Settings]
+      summary: Update settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+  /analytics/absences:
+    get:
+      tags: [Analytics]
+      summary: Absence analytics dataset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsenceAnalysisData'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, TEACHER, STUDENT]
+        active:
+          type: boolean
+        classId:
+          type: string
+          nullable: true
+    CreateUserRequest:
+      type: object
+      required: [name, email, role]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, TEACHER, STUDENT]
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, TEACHER, STUDENT]
+        active:
+          type: boolean
+        classId:
+          type: string
+          nullable: true
+    Klass:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Subject:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        coef:
+          type: number
+        semester:
+          type: integer
+          enum: [1, 2]
+        teacherId:
+          type: string
+    CreateSubjectRequest:
+      type: object
+      required: [name, coef, semester, teacherId]
+      properties:
+        name:
+          type: string
+        coef:
+          type: number
+        semester:
+          type: integer
+          enum: [1, 2]
+        teacherId:
+          type: string
+    Grade:
+      type: object
+      properties:
+        id:
+          type: string
+        studentId:
+          type: string
+        subjectId:
+          type: string
+        type:
+          type: string
+          enum: [DS, EXAM, TP]
+        value:
+          type: number
+    BulkGradesRequest:
+      type: object
+      required: [classId, subjectId, type, values]
+      properties:
+        classId:
+          type: string
+        subjectId:
+          type: string
+        type:
+          type: string
+          enum: [DS, EXAM, TP]
+        values:
+          type: object
+          additionalProperties:
+            type: number
+    Absence:
+      type: object
+      properties:
+        id:
+          type: string
+        studentId:
+          type: string
+        subjectId:
+          type: string
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum: [Absent, Retard]
+        status:
+          type: string
+          enum: [non justifiée, en attente, justifiée]
+        reason:
+          type: string
+          nullable: true
+    RecordAttendanceRequest:
+      type: object
+      required: [classId, subjectId, date, marks]
+      properties:
+        classId:
+          type: string
+        subjectId:
+          type: string
+        date:
+          type: string
+          format: date
+        marks:
+          type: object
+          additionalProperties:
+            type: string
+            enum: ['Présent', 'Absent', 'Retard']
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+        classId:
+          type: string
+        subjectId:
+          type: string
+        teacherId:
+          type: string
+        day:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        room:
+          type: string
+          nullable: true
+    Settings:
+      type: object
+      properties:
+        threshold:
+          type: number
+    AbsenceAnalysisData:
+      type: object
+      properties:
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Klass'
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subject'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+security:
+  - bearerAuth: []

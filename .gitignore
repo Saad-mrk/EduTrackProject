@@ -26,3 +26,12 @@ dist-ssr
 # Logs
 *.log
 logs/
+
+# Local credentials (do not commit)
+Credentials/
+
+
+# .NET build artifacts
+**/bin/
+**/obj/
+

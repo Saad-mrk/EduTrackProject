@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import { useLocalDatabase } from "@/data/use-local-database";
-import type { Absence } from "@/models";
-import { analyticsService } from "@/services/analytics.service";
+import type { Absence } from "@/features/absences/types";
+import { useAbsenceAnalytics } from "@/features/analytics/hooks";
 
 const SESSIONS_PER_MONTH = 30;
 const MONTH_FR = [
@@ -29,8 +28,8 @@ const COLORS = [
 const dayIndex = (date: string) => (new Date(date).getDay() + 6) % 7;
 
 export function useAbsenceAnalysisViewModel() {
-  useLocalDatabase();
-  const data = analyticsService.absenceData();
+  const query = useAbsenceAnalytics();
+  const data = query.data ?? { absences: [], classes: [], subjects: [], users: [] };
   const [dim, setDim] = useState<"class" | "filiere" | "subject">("class");
   const [month, setMonth] = useState("all");
   const [kind, setKind] = useState("all");
@@ -144,5 +143,8 @@ export function useAbsenceAnalysisViewModel() {
     delays: list.filter((absence) => absence.kind === "Retard").length,
     classes: data.classes,
     colors: COLORS,
+    isLoading: query.isPending,
+    error: query.error,
+    refetch: query.refetch,
   };
 }

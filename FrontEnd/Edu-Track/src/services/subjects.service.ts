@@ -1,30 +1,15 @@
-import { getDb, uid, updateDb } from "@/data/local-database";
 import type { Subject } from "@/data/seed";
-
-export interface CreateSubjectInput {
-  name: string;
-  coef: number;
-  semester: 1 | 2;
-  teacherId: string;
-}
+import { subjectsApi } from "@/features/subjects/api";
+import type { CreateSubjectRequest } from "@/features/subjects/types";
+export type CreateSubjectInput = CreateSubjectRequest;
 
 export interface SubjectsService {
-  list(): Subject[];
-  create(input: CreateSubjectInput): Subject;
-  remove(id: string): void;
+  list(): Promise<Subject[]>;
+  create(input: CreateSubjectRequest): Promise<Subject>;
+  remove(id: string): Promise<void>;
 }
-
 export const subjectsService: SubjectsService = {
-  list: () => getDb().subjects,
-  create(input) {
-    const subject: Subject = { id: uid(), ...input };
-    updateDb((db) => ({ ...db, subjects: [...db.subjects, subject] }));
-    return subject;
-  },
-  remove(id) {
-    updateDb((db) => ({
-      ...db,
-      subjects: db.subjects.filter((subject) => subject.id !== id),
-    }));
-  },
+  list: () => subjectsApi.list(),
+  create: (input) => subjectsApi.create(input),
+  remove: (id) => subjectsApi.remove(id),
 };

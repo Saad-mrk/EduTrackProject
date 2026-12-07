@@ -18,3 +18,6 @@ Run from `infrastructure/runner`. Local targets use `docker-compose.nginx.local.
 | `make ps-prod` | List production container status | `docker compose ... ps` |
 | `make build-prod` | Build production images without starting | `docker compose ... build` |
 | `make clean-prod` | Tear down production stack, volumes, and orphans | `docker compose ... down -v --remove-orphans` |
+| `make test-backend` | Run backend unit tests (xUnit) | `dotnet test Backend/EduTrack-api/EduTrack-api.sln` |
+| `make test-frontend` | Run frontend unit tests (Vitest) | `npm test -- --run` in `FrontEnd/Edu-Track` |
+| `make test` | Run backend + frontend tests | `test-backend` then `test-frontend` |

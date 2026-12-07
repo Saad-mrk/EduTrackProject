@@ -1,10 +1,7 @@
-import { getDb } from "@/data/local-database";
 import type { Klass } from "@/data/seed";
+import { classesApi } from "@/features/classes/api";
 
 export interface ClassesService {
-  list(): Klass[];
+  list(): Promise<Klass[]>;
 }
-
-export const classesService: ClassesService = {
-  list: () => getDb().classes,
-};
+export const classesService: ClassesService = { list: () => classesApi.list() };

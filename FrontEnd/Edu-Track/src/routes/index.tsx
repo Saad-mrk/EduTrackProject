@@ -4,7 +4,6 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Eye, EyeOff, GraduationCap } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,11 +46,13 @@ function Login() {
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<F>({ resolver: zodResolver(schema) });
-  const submit = (d: F) => {
-    const u = login(d.email, d.password);
-    if (!u) return toast.error("Identifiants incorrects");
-    toast.success(`Bienvenue, ${u.name}`);
-    nav({ to: "/dashboard" });
+  const submit = async (d: F) => {
+    try {
+      await login(d.email, d.password);
+      await nav({ to: "/dashboard" });
+    } catch {
+      // The auth mutation displays the normalized error toast.
+    }
   };
   return (
     <div className="grid min-h-screen md:grid-cols-2">

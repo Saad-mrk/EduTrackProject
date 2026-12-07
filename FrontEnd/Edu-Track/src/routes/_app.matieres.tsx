@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireRoles } from "@/features/auth/guards";
 import { Trash2 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useSubjectsViewModel } from "@/viewmodels/use-subjects-view-model";
 
 export const Route = createFileRoute("/_app/matieres")({
+  beforeLoad: requireRoles("ADMIN"),
   head: () => ({
     meta: [
       { title: "Classes & Matières – EduTrack" },
@@ -30,6 +32,10 @@ function Subjects() {
     remove,
     reset,
     setThreshold,
+    saveThreshold,
+    isLoading,
+    error,
+    refetch,
   } = useSubjectsViewModel();
 
   return (
@@ -37,11 +43,27 @@ function Subjects() {
       <PageHeader
         title="Classes & Matières"
         action={
-          <Button variant="outline" onClick={reset}>
-            Réinitialiser les données
+          <Button variant="outline" onClick={reset} disabled>
+            Réinitialisation indisponible
           </Button>
         }
       />
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between rounded-lg border border-destructive/30 p-3 text-sm"
+        >
+          <span className="text-destructive">
+            {error instanceof Error ? error.message : "Impossible de charger les données."}
+          </span>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {isLoading && (
+        <p className="mb-4 text-sm text-muted-foreground">Chargement des classes et matières…</p>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel title="Classes">
           <ul className="divide-y text-sm">
@@ -62,6 +84,7 @@ function Subjects() {
               min={1}
               value={threshold}
               onChange={(event) => setThreshold(+event.target.value)}
+              onBlur={saveThreshold}
             />
           </div>
         </Panel>

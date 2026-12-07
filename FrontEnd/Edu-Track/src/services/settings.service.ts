@@ -1,17 +1,17 @@
-import { getDb, resetDb, updateDb } from "@/data/local-database";
-
+import { settingsApi } from "@/features/settings/api";
 export interface SettingsService {
-  getThreshold(): number;
-  setThreshold(value: number): void;
-  resetAll(): void;
+  getThreshold(): Promise<number>;
+  setThreshold(value: number): Promise<void>;
+  resetAll(): Promise<void>;
 }
-
 export const settingsService: SettingsService = {
-  getThreshold: () => getDb().threshold,
-  setThreshold(value) {
-    updateDb((db) => ({ ...db, threshold: Math.max(1, value) }));
+  async getThreshold() {
+    return (await settingsApi.get()).threshold;
   },
-  resetAll() {
-    resetDb();
+  async setThreshold(value) {
+    await settingsApi.update({ threshold: Math.max(1, value) });
+  },
+  async resetAll() {
+    /* No reset endpoint exists in the server API. */
   },
 };

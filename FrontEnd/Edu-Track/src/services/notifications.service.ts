@@ -1,29 +1,21 @@
-import { getDb, updateDb } from "@/data/local-database";
 import type { Notif } from "@/models";
-
+import { notificationsApi } from "@/features/notifications/api";
 export interface NotificationsService {
-  list(): Notif[];
-  toggle(id: string): void;
-  markAllRead(): void;
+  list(): Promise<Notif[]>;
+  toggle(id: string): Promise<void>;
+  markAllRead(): Promise<void>;
 }
-
 export const notificationsService: NotificationsService = {
-  list: () => getDb().notifications,
-  toggle(id) {
-    updateDb((db) => ({
-      ...db,
-      notifications: db.notifications.map((notification) =>
-        notification.id === id ? { ...notification, read: !notification.read } : notification,
-      ),
+  async list() {
+    return (await notificationsApi.list()).map(({ id, title, date, read }) => ({
+      id,
+      title,
+      date,
+      read,
     }));
   },
-  markAllRead() {
-    updateDb((db) => ({
-      ...db,
-      notifications: db.notifications.map((notification) => ({
-        ...notification,
-        read: true,
-      })),
-    }));
+  async toggle(id) {
+    await notificationsApi.toggle(id);
   },
+  markAllRead: () => notificationsApi.markAllRead(),
 };

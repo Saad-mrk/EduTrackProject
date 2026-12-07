@@ -1,43 +1,18 @@
-import { getDb, uid, updateDb } from "@/data/local-database";
 import type { EvalType, Grade } from "@/models";
+import { gradesApi } from "@/features/grades/api";
+import type { GradeFilters } from "@/features/grades/types";
 
 export interface GradesService {
-  list(): Grade[];
+  list(classId?: string, subjectId?: string, type?: EvalType, studentId?: string): Promise<Grade[]>;
   save(
     classId: string,
     subjectId: string,
     type: EvalType,
     values: Record<string, number | null>,
-  ): void;
+  ): Promise<void>;
 }
-
 export const gradesService: GradesService = {
-  list: () => getDb().grades,
-  save(classId, subjectId, type, values) {
-    updateDb((db) => {
-      const studentIds = new Set(
-        db.users
-          .filter((user) => user.role === "STUDENT" && user.classId === classId)
-          .map((user) => user.id),
-      );
-      const rest = db.grades.filter(
-        (grade) =>
-          !(
-            grade.subjectId === subjectId &&
-            grade.type === type &&
-            studentIds.has(grade.studentId)
-          ),
-      );
-      const added: Grade[] = Object.entries(values)
-        .filter(([studentId, value]) => studentIds.has(studentId) && value !== null)
-        .map(([studentId, value]) => ({
-          id: uid(),
-          studentId,
-          subjectId,
-          type,
-          value: value as number,
-        }));
-      return { ...db, grades: [...rest, ...added] };
-    });
-  },
+  list: (classId, subjectId, type, studentId) =>
+    gradesApi.list({ classId, subjectId, type, studentId } satisfies GradeFilters),
+  save: (classId, subjectId, type, values) => gradesApi.save({ classId, subjectId, type, values }),
 };
