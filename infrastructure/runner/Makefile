@@ -1,4 +1,4 @@
-BASE_COMPOSE_FILES = -f ../docker-compose.network.yml -f ../docker-compose.volumes.yml -f ../docker-compose.db.yml -f ../docker-compose.api.yml -f ../docker-compose.web.yml -f ../docker-compose.prometheus.yml -f ../docker-compose.seq.yml -f ../docker-compose.grafana.yml -f ../docker-compose.otel.yml
+BASE_COMPOSE_FILES = -f ../docker-compose.network.yml -f ../docker-compose.volumes.yml -f ../docker-compose.db.yml -f ../docker-compose.api.yml -f ../docker-compose.web.yml -f ../docker-compose.prometheus.yml -f ../docker-compose.seq.yml -f ../docker-compose.grafana.yml -f ../docker-compose.otel.yml -f ../docker-compose.node-exporter.yml -f ../docker-compose.gpu.yml
 
 LOCAL_COMPOSE_FILES = $(BASE_COMPOSE_FILES) -f ../docker-compose.nginx.local.yml
 PROD_COMPOSE_FILES = $(BASE_COMPOSE_FILES) -f ../docker-compose.nginx.prod.yml
