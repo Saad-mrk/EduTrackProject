@@ -1,6 +1,6 @@
 # EduTrack database design (school API)
 
-> **Scope:** School/EduTrack domain only, stored in the **same PostgreSQL server** as the portfolio database but in a **separate schema** `edutrack`, using `EduTrackDbContext` with migrations in `Backend/EduTrack-api/EduTrack-api/Data/School/Migrations` and history table `__EFMigrationsHistory` in schema `edutrack`. **Portfolio tables/entities/migrations are unchanged.** This document supersedes ad-hoc notes for EduTrack tables; the portfolio design lives in `Docs/Database/README.md`.
+> **Scope:** School/EduTrack domain only. `EduTrackDbContext` maps its tables to PostgreSQL schema `edutrack`; its migrations are in `Backend/EduTrack-api/EduTrack-api/Data/School/Migrations`, with `__EFMigrationsHistory` also in `edutrack`. The context can connect to the same database or a different database from other systems; the connection string determines that. Portfolio SQL is documented separately in [`../README.md`](../README.md).
 
 ## Entities (summary)
 
@@ -10,10 +10,10 @@
 | `EdtClass` | `edt_classes` | Class/group with `Name`, `Filiere` (from frontend `Klass`). |
 | `EdtSubject` | `edt_subjects` | Subject with `Coef`, `Semester` (1|2), `TeacherId` (TEACHER). |
 | `EdtGrade` | `edt_grades` | Grade per (Student, Subject, Type) with `Type` in {`DS`,`TP`,`Examen`} (frontend `EvalType`), `Value` 0–20 (numeric). |
-| `EdtAbsence` | `edt_absences` | Absence/retard record; **no unique constraint** on `(StudentId,SubjectId,Date)` by design (see Absences behavior). |
+| `EdtAbsence` | `edt_absences` | Absence/retard record; no unique constraint on `(StudentId,SubjectId,Date)`. |
 | `EdtNotification` | `edt_notifications` | In-app notifications scoped to `UserId`. |
 | `EdtTimetableSession` | `edt_timetable_sessions` | Timetable cell: class + subject + teacher + `Day` (0–5) + `Slot` (0–3) + `Room`. |
-| `EdtSetting` | `edt_settings` | Singleton-like settings row (`Threshold`, default 5). |
+| `EdtSetting` | `edt_settings` | Settings row (`Threshold`, default 5); the database does not enforce a single row. |
 | `EdtRefreshToken` | `edt_refresh_tokens` | Hashed refresh tokens, rotation + reuse detection fields. |
 
 ## Relationships (table)
@@ -93,7 +93,7 @@ erDiagram
 ## State diagrams
 
 ### Absence status (`EdtAbsence.Status`)
-- Stored values (API/frontend strings): `non justifiée`, `en attente`, `justifiée` (see frontend `AbsStatus`).
+- The EF model persists enum names: `NonJustifiee`, `EnAttente`, and `Justifiee` (`EdtAbsenceStatus`). Any API/frontend labels are a separate serialization or presentation concern.
 - Transitions (mirrors `attendance.service.ts`): record creates rows with status `non justifiée` (for marks Absent/Retard). `decide(id,true)` → `justifiée`, `decide(id,false)` → `non justifiée`. Student `submitJustification` sets status `en attente` and sets `reason`.
 
 ```mermaid
@@ -203,20 +203,69 @@ stateDiagram-v2
 | ExpiresAtUtc | timestamptz | |
 | CreatedAtUtc | timestamptz | |
 | RevokedAtUtc | timestamptz nullable | |
-| ReplacedByTokenHash | varchar(512?) nullable | rotation chain |
+| ReplacedByTokenHash | text nullable | rotation chain |
 | CreatedByIp | text? nullable | optional (not required by frontend) |
 
 ## Design decisions
 - **Keys:** UUIDs (`Guid`) for all EduTrack entities (matches frontend string ids in practice).
 - **Schema:** `edutrack` only; history table `__EFMigrationsHistory` in `edutrack`.
-- **Enums stored as strings** for `Role`, `Kind`, `Status` for readability and alignment with frontend JSON strings.
+- **Enums stored as strings** for `Role`, `Kind`, `Status`. Persisted values are the C# enum names (for example `NonJustifiee`), not localized display labels.
 - **Timetable:** `Day`/`Slot` are integer indexes matching `timetable.ts` exactly (avoid locale string drift). `Room` stored as string.
 - **Grades:** unique `(StudentId,SubjectId,Type)` enforces one row per triple; bulk save in frontend replaces that set for the class — API should mirror that behavior.
 - **Absences:** no unique index (see above). Multiple records possible for same student/subject/date (matches current local append behavior).
 - **Soft delete:** not used (frontend uses hard remove in several places). Can be added later if needed.
 - **Audit:** `CreatedAt`/`UpdatedAt` on most tables (UTC). Refresh tokens use `CreatedAtUtc`/`ExpiresAtUtc` naming per implementation.
 - **Time zones:** timestamps UTC; `EdtAbsence.Date` is calendar date (`date`).
-- **PARENT:** `ChildId` nullable; application must ensure only `Role==PARENT` sets it and it points to a `STUDENT` user.
+- **PARENT:** `ChildId` is a nullable self-reference. The FK does not enforce that the owner is a PARENT or the referenced user is a STUDENT; enforce those rules in application logic if required.
+
+## Database Constraints And Application Rules
+
+The migration enforces primary keys, foreign keys, configured delete behavior,
+the unique user email, unique refresh-token hash, and unique grade key
+`(StudentId, SubjectId, Type)`. It also creates the indexes listed in the
+column reference and migration SQL.
+
+The migration does not add check constraints for role-specific relationships,
+grade range, semester range, absence status/kind, or timetable day/slot range.
+Those are domain-level expectations, not guarantees provided by this schema.
+There is also no uniqueness constraint for a settings singleton, timetable
+cell, or absence date tuple. Do not rely on those properties being enforced by
+PostgreSQL.
+
+## Connection And Migration Workflow
+
+At runtime, `AddEduTrackDataAccess` requires either
+`ConnectionStrings:EduTrack` or `ConnectionStrings:DefaultConnection`. In
+environment variables, use `ConnectionStrings__EduTrack` (recommended) or
+`ConnectionStrings__DefaultConnection`. The checked-in `appsettings.json`
+currently defines `PortfolioDb`, which is not one of the keys this context
+reads. Configure the EduTrack connection explicitly; do not rely on the
+design-time factory's local development fallback for a deployed environment.
+
+From the repository root, create a migration after changing the entities or
+their EF configurations:
+
+```sh
+dotnet ef migrations add <MigrationName> --context EduTrackDbContext \
+  --project Backend/EduTrack-api/EduTrack-api \
+  --startup-project Backend/EduTrack-api/EduTrack-api \
+  --output-dir Data/School/Migrations
+```
+
+Review the generated migration, then regenerate the idempotent SQL artifact:
+
+```sh
+dotnet ef migrations script --idempotent --context EduTrackDbContext \
+  --project Backend/EduTrack-api/EduTrack-api \
+  --startup-project Backend/EduTrack-api/EduTrack-api \
+  --output Docs/Database/EduTrack/migrations/EduTrack_<MigrationName>.sql
+```
+
+For deployment, apply migrations using the configured connection and the
+project's normal release process. Back up the target database and inspect the
+SQL before applying schema changes outside development. Keep generated SQL in
+sync with the EF migration; the SQL file is an artifact, not the model source
+of truth.
 
 ## Screen-to-table coverage (from frontend routes/services)
 | UI area (route/service) | Tables |
