@@ -17,8 +17,8 @@ jobs:
             context: Backend/EduTrack-api
             dockerfile: EduTrack-api/Dockerfile
           - name: frontend
-            context: FrontEnd/Edu-Track
-            dockerfile: Dockerfile
+            context: .
+            dockerfile: FrontEnd/Edu-Track/Dockerfile
 
     steps:
       - name: Checkout
