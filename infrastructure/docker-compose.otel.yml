@@ -13,6 +13,7 @@ services:
       - "${OTEL_GRPC_PORT:-4317}:4317"
       - "${OTEL_HTTP_PORT:-4318}:4318"
       - "${OTEL_METRICS_PORT:-8889}:8889"
+      - "${OTEL_SELF_METRICS_PORT:-8888}:8888"
     depends_on:
       - seq
       - prometheus
