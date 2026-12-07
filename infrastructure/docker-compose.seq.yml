@@ -8,6 +8,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       SEQ_API_CANONICALURI: ${SEQ_CANONICAL_URI:-https://edutrack.live/seq/}
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_FIRSTRUN_ADMINPASSWORD:-changeme123!}
     volumes:
       - seq_data:/data
     ports:
