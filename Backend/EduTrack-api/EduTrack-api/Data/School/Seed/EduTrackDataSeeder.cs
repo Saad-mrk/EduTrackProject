@@ -15,11 +15,6 @@ public static class EduTrackDataSeeder
 
     public static async Task SeedAsync(IServiceProvider services, IHostEnvironment env, ILogger logger)
     {
-        if (!env.IsDevelopment())
-        {
-            logger.LogInformation("EduTrack seeder skipped (not Development).");
-            return;
-        }
 
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EduTrackDbContext>();
