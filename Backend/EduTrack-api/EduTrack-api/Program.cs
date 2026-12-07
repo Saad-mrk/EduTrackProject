@@ -58,13 +58,10 @@ app.UseCors("FrontendDev");
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    using (var scope = app.Services.CreateScope())
-    {
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("EduTrackDataSeeder");
-        await EduTrackDataSeeder.SeedAsync(app.Services, app.Environment, logger);
-    }
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("EduTrackDataSeeder");
+    await EduTrackDataSeeder.SeedAsync(app.Services, app.Environment, logger);
 }
 
 app.MapControllers();
