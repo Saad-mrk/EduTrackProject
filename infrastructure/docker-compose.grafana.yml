@@ -14,6 +14,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
     ports:
       - "${GRAFANA_PORT:-3001}:3000"
     depends_on:
